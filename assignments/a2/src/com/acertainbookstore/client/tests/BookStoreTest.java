@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -173,7 +174,7 @@ public class BookStoreTest {
 	 * @throws ExecutionException
      */
 	@Test
-	public void concurrentClientsTest1() throws Exception {
+	public void concurrentClientsTest1() throws BookStoreException, InterruptedException, ExecutionException {
 	    int nBooks = 5;
 		int nOperations = 1000;
 
@@ -228,9 +229,22 @@ public class BookStoreTest {
 	 * invocations of getBooks, configured as a parameter.
 	 *
      * @throws BookStoreException
+	 * @throws ExecutionException
+	 * @throws InterruptedException
      */
 	@Test
-	public void concurrentClientsTest2() throws BookStoreException {
+	public void concurrentClientsTest2() throws BookStoreException, InterruptedException, ExecutionException {
+	    int nSnapshots = 1000;
+		int initialCopies = 10;
+
+	    cleanupBooks();
+
+        Set<BookCopy> trilogy = new HashSet<>();
+        for (int isbn = 1; isbn <= 3; isbn++) {
+            addBooks(isbn, initialCopies);
+            trilogy.add(new BookCopy(isbn, 1));
+        }
+
 
 	}
 
