@@ -27,7 +27,7 @@ import com.acertainbookstore.utils.BookStoreException;
 
 /**
  * {@link BookStoreTest} tests the {@link BookStore} interface.
- * 
+ *
  * @see BookStore
  */
 public class BookStoreTest {
@@ -44,7 +44,7 @@ public class BookStoreTest {
 	/** Single lock test */
 	private static boolean singleLock = true;
 
-	
+
 	/** The store manager. */
 	private static StockManager storeManager;
 
@@ -59,7 +59,7 @@ public class BookStoreTest {
 		try {
 			String localTestProperty = System.getProperty(BookStoreConstants.PROPERTY_KEY_LOCAL_TEST);
 			localTest = (localTestProperty != null) ? Boolean.parseBoolean(localTestProperty) : localTest;
-			
+
 			String singleLockProperty = System.getProperty(BookStoreConstants.PROPERTY_KEY_SINGLE_LOCK);
 			singleLock = (singleLockProperty != null) ? Boolean.parseBoolean(singleLockProperty) : singleLock;
 
@@ -134,6 +134,40 @@ public class BookStoreTest {
 	@After
 	public void cleanupBooks() throws BookStoreException {
 		storeManager.removeAllBooks();
+	}
+
+	/**
+	 * Test 1: Two clients C1 and C2, running in different threads, each invoke a fixed number
+	 * of operations, configured by a parameter, against the BookStore and StockManager
+	 * interfaces. Both C1 and C2 operate against the same set of books S. C1 calls
+	 * buyBooks, while C2 calls addCopies on S. The initial state should have a sufficient
+	 * number of copies in stock to execute the fixed number of operations. In the end, S
+	 * should end with the same number of copies in stock as they started. Otherwise, the test
+	 * fails, indicating that operations that perform conflicting writes to S were not atomic.
+	 *
+     * @throws BookStoreException
+     */
+	@Test
+	public void concurrentClientsTest1() throws BookStoreException {
+
+	}
+
+	/**
+	 * Test 2: Two clients C1 and C2, running in different threads, continuously invoke oper-
+	 * ations against the BookStore and StockManager interfaces. C1 invokes buyBooks to
+	 * buy a given fixed collection of books (e.g., the Star Wars trilogy). C1 then invokes
+	 * addCopies to replenish the stock of the bought books. C2 continuously calls getBooks,
+	 * ensuring that the returned snapshot either has the quantities for all books in the given
+	 * collection as if they had just been bought or as if they had just been replenished. In
+	 * other words, the snapshots returned by getBooks must be consistent. The test fails
+	 * if an inconsistent snapshot is observed, and succeeds after a large enough number of
+	 * invocations of getBooks, configured as a parameter.
+	 *
+     * @throws BookStoreException
+     */
+	@Test
+	public void concurrentClientsTest2() throws BookStoreException {
+
 	}
 
 	/**
