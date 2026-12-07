@@ -2,9 +2,22 @@ package com.acertainbookstore.client.tests;
 
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.function.IntSupplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -136,6 +149,16 @@ public class BookStoreTest {
 		storeManager.removeAllBooks();
 	}
 
+	static class BookOperation {
+	    int isbn;
+		int quantity;
+
+		BookOperation(int isbn, int quantity) {
+		    this.isbn = isbn;
+			this.quantity = quantity;
+		}
+	}
+
 	/**
 	 * Test 1: Two clients C1 and C2, running in different threads, each invoke a fixed number
 	 * of operations, configured by a parameter, against the BookStore and StockManager
@@ -146,10 +169,51 @@ public class BookStoreTest {
 	 * fails, indicating that operations that perform conflicting writes to S were not atomic.
 	 *
      * @throws BookStoreException
+	 * @throws InterruptedException
+	 * @throws ExecutionException
      */
 	@Test
-	public void concurrentClientsTest1() throws BookStoreException {
+	public void concurrentClientsTest1() throws Exception {
+	    int nBooks = 5;
+		int nOperations = 1000;
 
+        cleanupBooks();
+
+        Set<BookCopy> s = new HashSet<>();
+        for (int isbn = 1; isbn <= nBooks; isbn++) {
+            addBooks(isbn, nOperations); // enough even if C1 runs entirely first
+             // buy or restock 1 of everything each time, to be sure to have conflicts
+            s.add(new BookCopy(isbn, 1));
+        }
+        Map<Integer, Integer> expected = stockByIsbn();
+
+        CyclicBarrier start = new CyclicBarrier(2);
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Void> c1 = pool.submit(() -> {
+                start.await();
+                for (int i = 0; i < nOperations; i++) {
+                    client.buyBooks(s);
+                }
+                return null;
+            });
+            Future<Void> c2 = pool.submit(() -> {
+                start.await();
+                for (int i = 0; i < nOperations; i++) {
+                    storeManager.addCopies(s);
+                }
+                return null;
+            });
+            c1.get();
+            c2.get();
+        }
+
+        assertEquals(expected, stockByIsbn());
+	}
+
+	private Map<Integer, Integer> stockByIsbn() throws BookStoreException {
+        return storeManager.getBooks().stream()
+            .collect(Collectors.toMap(StockBook::getISBN, StockBook::getNumCopies));
 	}
 
 	/**
