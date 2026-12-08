@@ -207,7 +207,7 @@ public class BookStoreTest {
         throws BookStoreException, InterruptedException, ExecutionException
     {
         int nBooks = 5;
-        int nOperations = 1000;
+        int nOperations = 10000;
 
         cleanupBooks();
 
@@ -270,7 +270,7 @@ public class BookStoreTest {
     public void concurrentClientsTest2()
         throws BookStoreException, InterruptedException, ExecutionException
     {
-        int nOperations = 1000;
+        int nOperations = 10000;
         int initialCopies = 10;
         int nBooks = 3;
 
