@@ -36,6 +36,7 @@ dependencies {
 
 val port = (findProperty("port") ?: "8081").toString()
 val localTest = (findProperty("localtest") ?: "true").toString()
+val singleLock = (findProperty("singlelock") ?: "true").toString()
 
 tasks.register<JavaExec>("server") {
     group = "application"
@@ -54,6 +55,7 @@ val bookstoreTest = tasks.register<Test>("bookstoreTest") {
         includeTestsMatching("com.acertainbookstore.client.tests.StockManagerTest")
     }
     systemProperty("localtest", localTest)
+    systemProperty("singlelock", singleLock)
     ignoreFailures = true
     testLogging {
         showStandardStreams = true
