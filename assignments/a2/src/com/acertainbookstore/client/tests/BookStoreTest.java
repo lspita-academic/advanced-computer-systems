@@ -323,9 +323,9 @@ public class BookStoreTest {
     public void concurrentClientsTest3()
         throws BookStoreException, InterruptedException, ExecutionException
     {
-        int isbn = 654321;
+        int isbn = TEST_ISBN;
         int initialCopies = 10;
-        int nClients = 30;
+        int nClients = 100;
 
         cleanupBooks();
         addBooks(isbn, initialCopies);
@@ -356,8 +356,11 @@ public class BookStoreTest {
             }
         }
 
-        assertEquals(initialCopies, successCount.get());
-        assertEquals(nClients - initialCopies, failureCount.get());
+        int s = successCount.get();
+        int f = failureCount.get();
+        System.out.println("Success: " + s + ", Failures: " + f);
+        assertEquals(initialCopies, s);
+        assertEquals(nClients - initialCopies, f);
         assertEquals(Integer.valueOf(0), stockByIsbn().get(isbn));
     }
 
