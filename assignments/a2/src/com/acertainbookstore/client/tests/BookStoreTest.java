@@ -304,7 +304,7 @@ public class BookStoreTest {
                     start.await();
                     for (int i = 0; i < nOperations; i++) {
                         Map<Integer, Integer> snapshot = stockByIsbn();
-                        assertTrue("Inconsistent snapshot: " + snapshot,
+                        assertTrue("Inconsistent snapshot #" + i + ": " + snapshot,
                                 snapshot.equals(afterBuyStock) || snapshot.equals(restockedStock));
                     }
                     return null;

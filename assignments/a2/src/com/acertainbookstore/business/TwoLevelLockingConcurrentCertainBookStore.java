@@ -8,12 +8,16 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.acertainbookstore.interfaces.BookStore;
 import com.acertainbookstore.interfaces.StockManager;
+import com.acertainbookstore.utils.AutoUnlock;
 import com.acertainbookstore.utils.BookStoreConstants;
 import com.acertainbookstore.utils.BookStoreException;
 import com.acertainbookstore.utils.BookStoreUtility;
@@ -25,9 +29,12 @@ import com.acertainbookstore.utils.BookStoreUtility;
  * @see StockManager
  */
 public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, StockManager {
-
 	/** The mapping of books from ISBN to {@link BookStoreBook}. */
 	private Map<Integer, BookStoreBook> bookMap = null;
+
+	private ReadWriteLock mapLock = null;
+	private ReadWriteLock bookLocksLock = null;
+	private Map<Integer, ReadWriteLock> bookLocks = null;
 
 	/**
 	 * Instantiates a new {@link CertainBookStore}.
@@ -35,7 +42,44 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 	public TwoLevelLockingConcurrentCertainBookStore() {
 		// Constructors are not synchronized
 		bookMap = new HashMap<>();
+		mapLock = new ReentrantReadWriteLock();
+		bookLocksLock = new ReentrantReadWriteLock();
+		bookLocks = new HashMap<>();
 	}
+
+	private AutoUnlock mapIS() {
+        return AutoUnlock.lock(mapLock.readLock());
+	}
+
+	private AutoUnlock mapIX() {
+	    // multiple transactions can have IX and IS at the same time
+	    return AutoUnlock.lock(mapLock.readLock());
+	}
+
+	private AutoUnlock mapS() {
+	    return AutoUnlock.lock(mapLock.readLock());
+	}
+
+	private AutoUnlock mapX() {
+        return AutoUnlock.lock(mapLock.writeLock());
+	}
+
+	private AutoUnlock bookLocksS() {
+	    return AutoUnlock.lock(bookLocksLock.readLock());
+	}
+
+	private AutoUnlock bookLocksX() {
+        return AutoUnlock.lock(bookLocksLock.writeLock());
+	}
+
+	private AutoUnlock bookS(int isbn) {
+        return AutoUnlock.lock(bookLocks.get(isbn).readLock());
+	}
+
+	private AutoUnlock bookX(int isbn) {
+	    return AutoUnlock.lock(bookLocks.get(isbn).writeLock());
+	}
+
 
 	private void validate(StockBook book) throws BookStoreException {
 		int isbn = book.getISBN();
@@ -105,14 +149,19 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		// Check if all are there
-		for (StockBook book : bookSet) {
-			validate(book);
-		}
+		try (AutoUnlock x = mapX()) {
+    		// Check if all are there
+    		for (StockBook book : bookSet) {
+    			validate(book);
+    		}
 
-		for (StockBook book : bookSet) {
-			int isbn = book.getISBN();
-			bookMap.put(isbn, new BookStoreBook(book));
+    		try (AutoUnlock bookLocksX = bookLocksX()) {
+                for (StockBook book : bookSet) {
+        			int isbn = book.getISBN();
+        			bookMap.put(isbn, new BookStoreBook(book));
+                    bookLocks.put(isbn, new ReentrantReadWriteLock());
+        		}
+            }
 		}
 	}
 
@@ -130,18 +179,33 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		for (BookCopy bookCopy : bookCopiesSet) {
-			validate(bookCopy);
-		}
+		// S to read the table to validate if the ISBN is in stock
+		// IX for intention to write
+		// X on each row we modify
+		try (AutoUnlock s = mapS(); AutoUnlock ix = mapIX()) {
+            for (BookCopy bookCopy : bookCopiesSet) {
+     			validate(bookCopy);
+      		}
 
-		BookStoreBook book;
+		    List<AutoUnlock> booksX = null;
+		    try (AutoUnlock bookLocksS = bookLocksS()) {
+				booksX = bookCopiesSet.stream().map(b -> bookX(b.getISBN())).toList();
 
-		// Update the number of copies
-		for (BookCopy bookCopy : bookCopiesSet) {
-			isbn = bookCopy.getISBN();
-			numCopies = bookCopy.getNumCopies();
-			book = bookMap.get(isbn);
-			book.addCopies(numCopies);
+        		BookStoreBook book;
+
+        		// Update the number of copies
+        		for (BookCopy bookCopy : bookCopiesSet) {
+        			isbn = bookCopy.getISBN();
+        			numCopies = bookCopy.getNumCopies();
+
+        			book = bookMap.get(isbn);
+        			book.addCopies(numCopies);
+        		}
+			} finally {
+                if (booksX != null) {
+                    booksX.forEach(AutoUnlock::close);
+                }
+			}
 		}
 	}
 
@@ -151,11 +215,13 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooks()
 	 */
 	public List<StockBook> getBooks() {
-		Collection<BookStoreBook> bookMapValues = bookMap.values();
+		try (AutoUnlock s = mapS()) {
+    		Collection<BookStoreBook> bookMapValues = bookMap.values();
 
-		return bookMapValues.stream()
-				.map(book -> book.immutableStockBook())
-				.collect(Collectors.toList());
+    		return bookMapValues.stream()
+    				.map(book -> book.immutableStockBook())
+    				.collect(Collectors.toList());
+		}
 	}
 
 	/*
@@ -171,14 +237,23 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		int isbnValue;
+		try (AutoUnlock s = mapS(); AutoUnlock ix = mapIX()) {
+			for (BookEditorPick editorPickArg : editorPicks) {
+				validate(editorPickArg);
+			}
 
-		for (BookEditorPick editorPickArg : editorPicks) {
-			validate(editorPickArg);
-		}
+		    List<AutoUnlock> booksX = null;
+		    try (AutoUnlock bookLocksS = bookLocksS()) {
+				booksX = editorPicks.stream().map(b -> bookX(b.getISBN())).toList();
 
-		for (BookEditorPick editorPickArg : editorPicks) {
-			bookMap.get(editorPickArg.getISBN()).setEditorPick(editorPickArg.isEditorPick());
+				for (BookEditorPick editorPickArg : editorPicks) {
+					bookMap.get(editorPickArg.getISBN()).setEditorPick(editorPickArg.isEditorPick());
+				}
+			} finally {
+                if (booksX != null) {
+                    booksX.forEach(AutoUnlock::close);
+                }
+			}
 		}
 	}
 
@@ -199,34 +274,45 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 
 		Map<Integer, Integer> salesMisses = new HashMap<>();
 
-		for (BookCopy bookCopyToBuy : bookCopiesToBuy) {
-			isbn = bookCopyToBuy.getISBN();
+		try (AutoUnlock s = mapS(); AutoUnlock ix = mapIX()) {
+			for (BookCopy bookCopyToBuy : bookCopiesToBuy) {
+				isbn = bookCopyToBuy.getISBN();
 
-			validate(bookCopyToBuy);
+				validate(bookCopyToBuy);
 
-			book = bookMap.get(isbn);
+				book = bookMap.get(isbn);
 
-			if (!book.areCopiesInStore(bookCopyToBuy.getNumCopies())) {
-				// If we cannot sell the copies of the book, it is a miss.
-				salesMisses.put(isbn, bookCopyToBuy.getNumCopies() - book.getNumCopies());
-				saleMiss = true;
+				if (!book.areCopiesInStore(bookCopyToBuy.getNumCopies())) {
+					// If we cannot sell the copies of the book, it is a miss.
+					salesMisses.put(isbn, bookCopyToBuy.getNumCopies() - book.getNumCopies());
+					saleMiss = true;
+				}
 			}
-		}
 
-		// We throw exception now since we want to see how many books in the
-		// order incurred misses which is used by books in demand
-		if (saleMiss) {
-			for (Map.Entry<Integer, Integer> saleMissEntry : salesMisses.entrySet()) {
-				book = bookMap.get(saleMissEntry.getKey());
-				book.addSaleMiss(saleMissEntry.getValue());
+		    List<AutoUnlock> booksX = null;
+		    try (AutoUnlock bookLocksS = bookLocksS()) {
+				booksX = bookCopiesToBuy.stream().map(b -> bookX(b.getISBN())).toList();
+
+				// We throw exception now since we want to see how many books in the
+				// order incurred misses which is used by books in demand
+				if (saleMiss) {
+					for (Map.Entry<Integer, Integer> saleMissEntry : salesMisses.entrySet()) {
+						book = bookMap.get(saleMissEntry.getKey());
+						book.addSaleMiss(saleMissEntry.getValue());
+					}
+					throw new BookStoreException(BookStoreConstants.BOOK + BookStoreConstants.NOT_AVAILABLE);
+				}
+
+				// Then make the purchase.
+				for (BookCopy bookCopyToBuy : bookCopiesToBuy) {
+					book = bookMap.get(bookCopyToBuy.getISBN());
+					book.buyCopies(bookCopyToBuy.getNumCopies());
+				}
+			} finally {
+                if (booksX != null) {
+                    booksX.forEach(AutoUnlock::close);
+                }
 			}
-			throw new BookStoreException(BookStoreConstants.BOOK + BookStoreConstants.NOT_AVAILABLE);
-		}
-
-		// Then make the purchase.
-		for (BookCopy bookCopyToBuy : bookCopiesToBuy) {
-			book = bookMap.get(bookCopyToBuy.getISBN());
-			book.buyCopies(bookCopyToBuy.getNumCopies());
 		}
 	}
 
@@ -242,13 +328,17 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		for (Integer ISBN : isbnSet) {
-			validateISBNInStock(ISBN);
-		}
+		// We need read on the table for validation, so it's useless to also get
+		// individual read locks on the rows.
+		try (AutoUnlock s = mapS()) {
+    		for (Integer ISBN : isbnSet) {
+    			validateISBNInStock(ISBN);
+    		}
 
-		return isbnSet.stream()
-				.map(isbn -> bookMap.get(isbn).immutableStockBook())
-				.collect(Collectors.toList());
+    		return isbnSet.stream()
+    				.map(isbn -> bookMap.get(isbn).immutableStockBook())
+    				.collect(Collectors.toList());
+		}
 	}
 
 	/*
@@ -261,14 +351,16 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		// Check that all ISBNs that we rate are there to start with.
-		for (Integer ISBN : isbnSet) {
-			validateISBNInStock(ISBN);
-		}
+		try (AutoUnlock s = mapS()) {
+    		// Check that all ISBNs that we rate are there to start with.
+    		for (Integer ISBN : isbnSet) {
+    			validateISBNInStock(ISBN);
+    		}
 
-		return isbnSet.stream()
-				.map(isbn -> bookMap.get(isbn).immutableBook())
-				.collect(Collectors.toList());
+    		return isbnSet.stream()
+    				.map(isbn -> bookMap.get(isbn).immutableBook())
+    				.collect(Collectors.toList());
+		}
 	}
 
 	/*
@@ -281,37 +373,39 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException("numBooks = " + numBooks + ", but it must be positive");
 		}
 
-		List<BookStoreBook> listAllEditorPicks = bookMap.entrySet().stream()
-				.map(pair -> pair.getValue())
-				.filter(book -> book.isEditorPick())
-				.collect(Collectors.toList());
+		try (AutoUnlock s = mapS()) {
+    		List<BookStoreBook> listAllEditorPicks = bookMap.entrySet().stream()
+    				.map(pair -> pair.getValue())
+    				.filter(book -> book.isEditorPick())
+    				.collect(Collectors.toList());
 
-		// Find numBooks random indices of books that will be picked.
-		Random rand = new Random();
-		Set<Integer> tobePicked = new HashSet<>();
-		int rangePicks = listAllEditorPicks.size();
+    		// Find numBooks random indices of books that will be picked.
+    		Random rand = new Random();
+    		Set<Integer> tobePicked = new HashSet<>();
+    		int rangePicks = listAllEditorPicks.size();
 
-		if (rangePicks <= numBooks) {
+    		if (rangePicks <= numBooks) {
 
-			// We need to add all books.
-			for (int i = 0; i < listAllEditorPicks.size(); i++) {
-				tobePicked.add(i);
-			}
-		} else {
+    			// We need to add all books.
+    			for (int i = 0; i < listAllEditorPicks.size(); i++) {
+    				tobePicked.add(i);
+    			}
+    		} else {
 
-			// We need to pick randomly the books that need to be returned.
-			int randNum;
+    			// We need to pick randomly the books that need to be returned.
+    			int randNum;
 
-			while (tobePicked.size() < numBooks) {
-				randNum = rand.nextInt(rangePicks);
-				tobePicked.add(randNum);
-			}
+    			while (tobePicked.size() < numBooks) {
+    				randNum = rand.nextInt(rangePicks);
+    				tobePicked.add(randNum);
+    			}
+    		}
+
+    		// Return all the books by the randomly chosen indices.
+    		return tobePicked.stream()
+    				.map(index -> listAllEditorPicks.get(index).immutableBook())
+    				.collect(Collectors.toList());
 		}
-
-		// Return all the books by the randomly chosen indices.
-		return tobePicked.stream()
-				.map(index -> listAllEditorPicks.get(index).immutableBook())
-				.collect(Collectors.toList());
 	}
 
 	/*
@@ -350,7 +444,10 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 	 * @see com.acertainbookstore.interfaces.StockManager#removeAllBooks()
 	 */
 	public void removeAllBooks() throws BookStoreException {
-		bookMap.clear();
+		try (AutoUnlock x = mapX(); AutoUnlock bookLocksX = bookLocksX()) {
+		    bookMap.clear();
+			bookLocks.clear();
+		}
 	}
 
 	/*
@@ -364,18 +461,23 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		for (Integer ISBN : isbnSet) {
-			if (BookStoreUtility.isInvalidISBN(ISBN)) {
-				throw new BookStoreException(BookStoreConstants.ISBN + ISBN + BookStoreConstants.INVALID);
-			}
+		try (AutoUnlock x = mapX()) {
+            for (Integer ISBN : isbnSet) {
+    			if (BookStoreUtility.isInvalidISBN(ISBN)) {
+    				throw new BookStoreException(BookStoreConstants.ISBN + ISBN + BookStoreConstants.INVALID);
+    			}
 
-			if (!bookMap.containsKey(ISBN)) {
-				throw new BookStoreException(BookStoreConstants.ISBN + ISBN + BookStoreConstants.NOT_AVAILABLE);
-			}
-		}
+    			if (!bookMap.containsKey(ISBN)) {
+    				throw new BookStoreException(BookStoreConstants.ISBN + ISBN + BookStoreConstants.NOT_AVAILABLE);
+    			}
+    		}
 
-		for (int isbn : isbnSet) {
-			bookMap.remove(isbn);
+            try (AutoUnlock bookLocksX = bookLocksX()) {
+                for (int isbn : isbnSet) {
+         			bookMap.remove(isbn);
+                    bookLocks.remove(isbn);
+          		}
+            }
 		}
 	}
 }
