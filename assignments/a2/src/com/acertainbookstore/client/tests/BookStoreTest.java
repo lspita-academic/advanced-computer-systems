@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -315,6 +316,82 @@ public class BookStoreTest {
 
             c2.get();
             c1.get();
+        }
+    }
+
+    @Test
+    public void concurrentClientsTest3()
+        throws BookStoreException, InterruptedException, ExecutionException
+    {
+        int isbn = 654321;
+        int initialCopies = 10;
+        int nClients = 30;
+
+        cleanupBooks();
+        addBooks(isbn, initialCopies);
+
+        Set<BookCopy> oneCopy = new HashSet<>();
+        oneCopy.add(new BookCopy(isbn, 1));
+
+        CyclicBarrier start = new CyclicBarrier(nClients);
+        AtomicInteger successCount = new AtomicInteger(0);
+        AtomicInteger failureCount = new AtomicInteger(0);
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(nClients)) {
+            List<Future<Void>> futures = new ArrayList<>();
+            for (int i = 0; i < nClients; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        client.buyBooks(oneCopy);
+                        successCount.incrementAndGet();
+                    } catch (BookStoreException e) {
+                        failureCount.incrementAndGet();
+                    }
+                    return null;
+                }));
+            }
+            for (Future<Void> f : futures) {
+                f.get();
+            }
+        }
+
+        assertEquals(initialCopies, successCount.get());
+        assertEquals(nClients - initialCopies, failureCount.get());
+        assertEquals(Integer.valueOf(0), stockByIsbn().get(isbn));
+    }
+
+    @Test
+    public void concurrentClientsTest4()
+        throws BookStoreException, InterruptedException, ExecutionException
+    {
+        int nClients = 50;
+        int baseIsbn = 700000;
+        int copiesPerBook = 7;
+
+        cleanupBooks();
+
+        CyclicBarrier start = new CyclicBarrier(nClients);
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(nClients)) {
+            List<Future<Void>> futures = new ArrayList<>();
+            for (int i = 0; i < nClients; i++) {
+                final int isbn = baseIsbn + i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    addBooks(isbn, copiesPerBook);
+                    return null;
+                }));
+            }
+            for (Future<Void> f : futures) {
+                f.get();
+            }
+        }
+
+        Map<Integer, Integer> stock = stockByIsbn();
+        assertEquals(nClients, stock.size());
+        for (int i = 0; i < nClients; i++) {
+            assertEquals(Integer.valueOf(copiesPerBook), stock.get(baseIsbn + i));
         }
     }
 
