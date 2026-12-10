@@ -1,19 +1,15 @@
 package com.acertainbookstore.business;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.acertainbookstore.interfaces.BookStore;
 import com.acertainbookstore.interfaces.StockManager;
@@ -215,12 +211,18 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooks()
 	 */
 	public List<StockBook> getBooks() {
-		try (AutoUnlock s = mapS()) {
-    		Collection<BookStoreBook> bookMapValues = bookMap.values();
+	    List<AutoUnlock> booksS = null;
+		try (AutoUnlock is = mapIS(); AutoUnlock bookLocksS = bookLocksS()) {
+		    booksS = bookMap.keySet().stream().map(i -> bookS(i)).toList();
+		    Collection<BookStoreBook> bookMapValues = bookMap.values();
 
     		return bookMapValues.stream()
     				.map(book -> book.immutableStockBook())
     				.collect(Collectors.toList());
+		} finally {
+            if (booksS != null) {
+                booksS.forEach(AutoUnlock::close);
+            }
 		}
 	}
 
@@ -328,16 +330,21 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		// We need read on the table for validation, so it's useless to also get
-		// individual read locks on the rows.
-		try (AutoUnlock s = mapS()) {
-    		for (Integer ISBN : isbnSet) {
+		List<AutoUnlock> booksS = null;
+		// Map S instead of IS because we need to read the structure for validation
+		try (AutoUnlock s = mapS(); AutoUnlock bookLocksS = bookLocksS()) {
+		    for (Integer ISBN : isbnSet) {
     			validateISBNInStock(ISBN);
     		}
 
+		    booksS = isbnSet.stream().map(i -> bookS(i)).toList();
     		return isbnSet.stream()
     				.map(isbn -> bookMap.get(isbn).immutableStockBook())
     				.collect(Collectors.toList());
+		} finally {
+		    if (booksS != null) {
+				booksS.forEach(AutoUnlock::close);
+			}
 		}
 	}
 
@@ -351,15 +358,22 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
 
-		try (AutoUnlock s = mapS()) {
+		List<AutoUnlock> booksS = null;
+		// Map S instead of IS because we need to read the structure for validation
+		try (AutoUnlock s = mapS(); AutoUnlock bookLocksS = bookLocksS()) {
     		// Check that all ISBNs that we rate are there to start with.
     		for (Integer ISBN : isbnSet) {
     			validateISBNInStock(ISBN);
     		}
 
+            booksS = isbnSet.stream().map(i -> bookS(i)).toList();
     		return isbnSet.stream()
     				.map(isbn -> bookMap.get(isbn).immutableBook())
     				.collect(Collectors.toList());
+		} finally {
+		    if (booksS != null) {
+				booksS.forEach(AutoUnlock::close);
+			}
 		}
 	}
 
@@ -373,7 +387,9 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
 			throw new BookStoreException("numBooks = " + numBooks + ", but it must be positive");
 		}
 
-		try (AutoUnlock s = mapS()) {
+		List<AutoUnlock> booksS = null;
+		try (AutoUnlock is = mapIS(); AutoUnlock bookLocksS = bookLocksS()) {
+		    booksS = bookMap.keySet().stream().map(i -> bookS(i)).toList();
     		List<BookStoreBook> listAllEditorPicks = bookMap.entrySet().stream()
     				.map(pair -> pair.getValue())
     				.filter(book -> book.isEditorPick())
@@ -405,6 +421,10 @@ public class TwoLevelLockingConcurrentCertainBookStore implements BookStore, Sto
     		return tobePicked.stream()
     				.map(index -> listAllEditorPicks.get(index).immutableBook())
     				.collect(Collectors.toList());
+		} finally {
+		    if (booksS != null) {
+				booksS.forEach(AutoUnlock::close);
+			}
 		}
 	}
 
