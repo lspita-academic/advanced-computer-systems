@@ -12,7 +12,6 @@ import com.acertainbookstore.business.StockBook;
 import com.acertainbookstore.utils.BookStoreKryoSerializer;
 import com.acertainbookstore.interfaces.BookStoreSerializer;
 import com.acertainbookstore.interfaces.StockManager;
-import com.acertainbookstore.utils.BookStoreConstants;
 import com.acertainbookstore.utils.BookStoreException;
 import com.acertainbookstore.utils.BookStoreMessageTag;
 import com.acertainbookstore.utils.BookStoreRequest;
@@ -23,7 +22,7 @@ import com.acertainbookstore.utils.BookStoreUtility;
  * {@link StockManagerHTTPProxy} implements the client level synchronous
  * {@link CertainBookStore} API declared in the {@link StockManager} class. Uses
  * the HTTP protocol for communication with the server.
- * 
+ *
  * @see CertainBookStore
  * @see StockManager
  */
@@ -85,7 +84,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#addBooks(java.util.Set)
 	 */
@@ -97,7 +96,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#addCopies(java.util.Set)
 	 */
@@ -109,7 +108,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooks()
 	 */
 	@SuppressWarnings("unchecked")
@@ -123,7 +122,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#updateEditorPicks(java.util
 	 * .Set)
@@ -136,7 +135,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooksInDemand()
 	 */
 	@Override
@@ -146,7 +145,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#removeAllBooks()
 	 */
 	public void removeAllBooks() throws BookStoreException {
@@ -161,7 +160,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#removeBooks(java.util.Set)
 	 */
@@ -173,7 +172,7 @@ public class StockManagerHTTPProxy implements StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#getBooksByISBN(java.util.
 	 * Set)

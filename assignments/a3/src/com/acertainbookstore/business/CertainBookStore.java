@@ -1,13 +1,10 @@
 package com.acertainbookstore.business;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -21,7 +18,7 @@ import com.acertainbookstore.utils.BookStoreUtility;
 /**
  * {@link CertainBookStore} implements the {@link BookStore} and
  * {@link StockManager} functionalities.
- * 
+ *
  * @see BookStore
  * @see StockManager
  */
@@ -96,7 +93,7 @@ public class CertainBookStore implements BookStore, StockManager {
 	}
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#addBooks(java.util.Set)
 	 */
@@ -118,7 +115,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#addCopies(java.util.Set)
 	 */
@@ -147,7 +144,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooks()
 	 */
 	public synchronized List<StockBook> getBooks() {
@@ -160,7 +157,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#updateEditorPicks(java.util
 	 * .Set)
@@ -171,8 +168,6 @@ public class CertainBookStore implements BookStore, StockManager {
 		if (editorPicks == null) {
 			throw new BookStoreException(BookStoreConstants.NULL_INPUT);
 		}
-
-		int isbnValue;
 
 		for (BookEditorPick editorPickArg : editorPicks) {
 			validate(editorPickArg);
@@ -185,7 +180,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.BookStore#buyBooks(java.util.Set)
 	 */
 	public synchronized void buyBooks(Set<BookCopy> bookCopiesToBuy) throws BookStoreException {
@@ -202,7 +197,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 		for (BookCopy bookCopyToBuy : bookCopiesToBuy) {
 			isbn = bookCopyToBuy.getISBN();
-			
+
 			validate(bookCopyToBuy);
 
 			book = bookMap.get(isbn);
@@ -233,7 +228,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#getBooksByISBN(java.util.
 	 * Set)
@@ -255,7 +250,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.BookStore#getBooks(java.util.Set)
 	 */
 	public synchronized List<Book> getBooks(Set<Integer> isbnSet) throws BookStoreException {
@@ -275,7 +270,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.BookStore#getEditorPicks(int)
 	 */
 	public synchronized List<Book> getEditorPicks(int numBooks) throws BookStoreException {
@@ -319,7 +314,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.BookStore#getTopRatedBooks(int)
 	 */
 	@Override
@@ -329,7 +324,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#getBooksInDemand()
 	 */
 	@Override
@@ -339,7 +334,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.BookStore#rateBooks(java.util.Set)
 	 */
 	@Override
@@ -349,7 +344,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see com.acertainbookstore.interfaces.StockManager#removeAllBooks()
 	 */
 	public synchronized void removeAllBooks() throws BookStoreException {
@@ -358,7 +353,7 @@ public class CertainBookStore implements BookStore, StockManager {
 
 	/*
 	 * (non-Javadoc)
-	 * 
+	 *
 	 * @see
 	 * com.acertainbookstore.interfaces.StockManager#removeBooks(java.util.Set)
 	 */
