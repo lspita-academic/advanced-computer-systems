@@ -15,8 +15,7 @@ import java.util.stream.Stream;
  * class
  */
 public class BookSetGenerator {
-
-    private static final int GENERATE_NUM_MAX_VALUE = 50;
+    private static final int GENERATE_MAX_VALUE = 50;
     private Random rnd;
 
     public BookSetGenerator() {
@@ -45,7 +44,7 @@ public class BookSetGenerator {
 
         return rnd
             .ints(charRangeStart, charRangeEnd + 1)
-            .limit(rnd.nextInt(minLenght, GENERATE_NUM_MAX_VALUE))
+            .limit(rnd.nextInt(minLenght, GENERATE_MAX_VALUE))
             .collect(
                 StringBuilder::new,
                 StringBuilder::appendCodePoint,
@@ -55,13 +54,13 @@ public class BookSetGenerator {
     }
 
     private StockBook generateStockBook() {
-        int isbn = rnd.nextInt(1, GENERATE_NUM_MAX_VALUE);
+        int isbn = rnd.nextInt(1, Integer.MAX_VALUE - 1);
         String title = generateString();
         String author = generateString();
-        float price = rnd.nextFloat(GENERATE_NUM_MAX_VALUE);
-        int numCopies = rnd.nextInt(1, GENERATE_NUM_MAX_VALUE);
-        int numSaleMisses = rnd.nextInt(GENERATE_NUM_MAX_VALUE);
-        int numTimesRated = rnd.nextInt(GENERATE_NUM_MAX_VALUE);
+        float price = rnd.nextFloat(Float.MAX_VALUE - 1);
+        int numCopies = rnd.nextInt(1, GENERATE_MAX_VALUE);
+        int numSaleMisses = rnd.nextInt(GENERATE_MAX_VALUE);
+        int numTimesRated = rnd.nextInt(GENERATE_MAX_VALUE);
         int totalRating = rnd.ints(0, 5).limit(numTimesRated).sum();
         boolean editorPick = rnd.nextBoolean();
 
