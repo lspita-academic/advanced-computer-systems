@@ -102,8 +102,7 @@ public class CertainWorkload {
 	 */
 	public static void initializeBookStoreData(BookStore bookStore,
 			StockManager stockManager) throws BookStoreException {
-
-		// TODO: You should initialize data for your bookstore here
-
+		BookSetGenerator bookSetGenerator = new BookSetGenerator();
+		stockManager.addBooks(bookSetGenerator.nextSetOfStockBooks(10));
 	}
 }
