@@ -19,8 +19,11 @@ sourceSets {
     }
 }
 
-// Ant: every jar under lib/
-val libJars = fileTree("lib") { include("**/*.jar") }
+// Every jar under lib/ except the Jetty uber jar, which clashes with the individual Jetty jars
+val libJars = fileTree("lib") {
+    include("**/*.jar")
+    exclude("jetty-all-*-uber.jar")
+}
 
 dependencies {
     implementation(libJars)
@@ -56,17 +59,16 @@ var serverProcess: Process? = null
 // Kills the server if Gradle's JVM exits
 Runtime.getRuntime().addShutdownHook(Thread { serverProcess?.destroy() })
 
-// Like Ant's <parallel>: keep the server up after the client has finished, until Ctrl-C
-val waitForServer = tasks.register("waitForServer") {
+// Stop the server once the client has finished, even if the client failed
+val stopServer = tasks.register("stopServer") {
     onlyIf { serverProcess != null }
     doLast {
         val server = serverProcess!!
-        try {
-            val exit = server.waitFor()
-            if (exit != 0) throw GradleException("Server exited with code $exit")
-        } finally {
-            server.destroy()
-        }
+        // A server that already died with an error still fails the build
+        val crashExit = if (server.isAlive) 0 else server.exitValue()
+        server.destroy()
+        server.waitFor()
+        if (crashExit != 0) throw GradleException("Server exited with code $crashExit")
     }
 }
 
@@ -74,7 +76,7 @@ fun Task.withServer() {
     dependsOn(tasks.classes)
     mustRunAfter(tasks.clean)
     notCompatibleWithConfigurationCache("manages a server process")
-    if (remote) finalizedBy(waitForServer)
+    if (remote) finalizedBy(stopServer)
     doFirst {
         if (remote) {
             serverProcess = ProcessBuilder(
@@ -87,6 +89,8 @@ fun Task.withServer() {
         Thread.sleep(2000) // Ant sleeps even for local runs
     }
 }
+
+// ---- run targets ----
 
 tasks.register<JavaExec>("server") {
     group = "application"
@@ -126,9 +130,6 @@ tasks.test {
         }
     })
     withServer()
-    doLast {
-        if (remote) println("End of test run, hit Ctrl-C to exit if you are running remote tests")
-    }
 }
 
 tasks.register<JavaExec>("workload") {
@@ -137,7 +138,4 @@ tasks.register<JavaExec>("workload") {
     mainClass.set("com.acertainbookstore.client.workloads.CertainWorkload")
     jvmArgs("-Dlocaltest=$localTest")
     withServer()
-    doLast {
-        if (remote) println("End of workload run, hit Ctrl-C to exit if you are running remote tests")
-    }
 }
