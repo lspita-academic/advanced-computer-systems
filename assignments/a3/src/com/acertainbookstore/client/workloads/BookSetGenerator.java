@@ -2,6 +2,8 @@ package com.acertainbookstore.client.workloads;
 
 import com.acertainbookstore.business.ImmutableStockBook;
 import com.acertainbookstore.business.StockBook;
+
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
@@ -15,6 +17,7 @@ import java.util.stream.Stream;
  * class
  */
 public class BookSetGenerator {
+
     private static final int GENERATE_MAX_VALUE = 50;
     private Random rnd;
 
@@ -29,9 +32,9 @@ public class BookSetGenerator {
      * @return
      */
     public Set<Integer> sampleFromSetOfISBNs(Set<Integer> isbns, int num) {
-        List<Integer> sample = isbns.stream().limit(num).toList();
+        List<Integer> sample = new ArrayList<>(isbns);
         Collections.shuffle(sample);
-        return Set.copyOf(sample);
+        return sample.stream().limit(num).collect(Collectors.toSet());
     }
 
     private String generateString() {

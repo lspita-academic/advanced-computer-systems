@@ -4,11 +4,11 @@
 package com.acertainbookstore.client.workloads;
 
 import com.acertainbookstore.business.Book;
+import com.acertainbookstore.business.BookCopy;
 import com.acertainbookstore.business.StockBook;
+import com.acertainbookstore.interfaces.BookStore;
 import com.acertainbookstore.interfaces.StockManager;
 import com.acertainbookstore.utils.BookStoreException;
-
-import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -139,7 +139,21 @@ public class Worker implements Callable<WorkerRunResult> {
      * @throws BookStoreException
      */
     private void runFrequentStockManagerInteraction() throws BookStoreException {
-        // TODO: Add code for Stock Replenishment Interaction
+        StockManager stockManager = configuration.getStockManager();
+        int k = configuration.getNumBooksWithLeastCopies();
+        int numCopies = configuration.getNumBooksToAdd();
+
+        Set<BookCopy> candidates = stockManager
+            .getBooks()
+            .stream()
+            .sorted((b1, b2) ->
+                Integer.compare(b1.getNumCopies(), b2.getNumCopies())
+            )
+            .limit(k)
+            .map(b -> new BookCopy(b.getISBN(), numCopies))
+            .collect(Collectors.toSet());
+
+        stockManager.addCopies(candidates);
     }
 
     /**
@@ -148,6 +162,22 @@ public class Worker implements Callable<WorkerRunResult> {
      * @throws BookStoreException
      */
     private void runFrequentBookStoreInteraction() throws BookStoreException {
-        // TODO: Add code for Customer Interaction
+        BookStore bookStore = configuration.getBookStore();
+        BookSetGenerator bookSetGenerator = configuration.getBookSetGenerator();
+        int numEditorPicks = configuration.getNumEditorPicksToGet();
+        int numBooksToBuy = configuration.getNumBooksToBuy();
+        int numCopiesToBuy = configuration.getNumBookCopiesToBuy();
+
+        Set<Integer> editorPicksIsbns = bookStore
+            .getEditorPicks(numEditorPicks)
+            .stream()
+            .map(Book::getISBN)
+            .collect(Collectors.toSet());
+        Set<BookCopy> booksToBuy = bookSetGenerator
+            .sampleFromSetOfISBNs(editorPicksIsbns, numBooksToBuy)
+            .stream()
+            .map(isbn -> new BookCopy(isbn, numCopiesToBuy))
+            .collect(Collectors.toSet());
+        bookStore.buyBooks(booksToBuy);
     }
 }
