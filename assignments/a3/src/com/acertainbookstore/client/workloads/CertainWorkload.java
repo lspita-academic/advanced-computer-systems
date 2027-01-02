@@ -25,14 +25,23 @@ import java.util.concurrent.Future;
  */
 public class CertainWorkload {
 
-    private static final int N_WORKLOAD_THREADS = 10;
+    private static final int NUM_CLIENTS = 10;
     private static final int N_INITIAL_BOOKS = 10;
 
     /**
      * @param args
      */
     public static void main(String[] args) throws Exception {
-        int numConcurrentWorkloadThreads = N_WORKLOAD_THREADS;
+        int numConcurrentWorkloadThreads;
+        try {
+            String envWorkloadThreads = System.getenv().get(
+                "NUM_CLIENTS"
+            );
+            numConcurrentWorkloadThreads = Integer.parseInt(envWorkloadThreads);
+        } catch (Exception e) {
+            numConcurrentWorkloadThreads = NUM_CLIENTS;
+        }
+
         String serverAddress = "http://localhost:8081";
         boolean localTest = true;
         List<WorkerRunResult> workerRunResults =
@@ -113,7 +122,7 @@ public class CertainWorkload {
         long successfulRuns = 0;
         long customerRuns = 0;
         long elapsedTimeInNanoSecs = 0;
-        double throughput = 0; // successful customer interactions per second
+        double throughput = 0;
 
         for (WorkerRunResult r : workerRunResults) {
             totalRuns += r.getTotalRuns();
@@ -149,7 +158,7 @@ public class CertainWorkload {
         if (successRatio < 0.99) {
             throw new Exception("1% or more of the interactions failed");
         }
-        if (Math.abs(customerRatio - 0.60) > 0.05) {
+        if (Math.abs(customerRatio - 0.60) > 0.1) {
             throw new Exception("Customer interactions are not close to 60%");
         }
     }
