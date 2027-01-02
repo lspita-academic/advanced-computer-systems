@@ -25,11 +25,14 @@ import java.util.concurrent.Future;
  */
 public class CertainWorkload {
 
+    private static final int N_WORKLOAD_THREADS = 10;
+    private static final int N_INITIAL_BOOKS = 10;
+
     /**
      * @param args
      */
     public static void main(String[] args) throws Exception {
-        int numConcurrentWorkloadThreads = 10;
+        int numConcurrentWorkloadThreads = N_WORKLOAD_THREADS;
         String serverAddress = "http://localhost:8081";
         boolean localTest = true;
         List<WorkerRunResult> workerRunResults =
@@ -135,10 +138,7 @@ public class CertainWorkload {
         double customerRatio = (double) customerRuns / successfulRuns;
 
         System.out.println("Clients: " + workerRunResults.size());
-        System.out.printf(
-            "Throughput: %.2f interactions/s%n",
-            throughput
-        );
+        System.out.printf("Throughput: %.2f interactions/s%n", throughput);
         System.out.printf("Approx. latency: %.4f ms%n", latencyInMillis);
         System.out.printf("Successful runs: %.2f %%%n", 100 * successRatio);
         System.out.printf(
@@ -165,6 +165,9 @@ public class CertainWorkload {
         StockManager stockManager
     ) throws BookStoreException {
         BookSetGenerator bookSetGenerator = new BookSetGenerator();
-        stockManager.addBooks(bookSetGenerator.nextSetOfStockBooks(10));
+        stockManager.removeAllBooks(); // the server keeps books between runs
+        stockManager.addBooks(
+            bookSetGenerator.nextSetOfStockBooks(N_INITIAL_BOOKS)
+        );
     }
 }
